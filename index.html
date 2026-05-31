@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extractor de Objetos · Visión Computacional</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <header class="site-header">
+    <div class="logo">
+      <span class="logo-bracket">[</span>
+      <span class="logo-text">Mini<span class="logo-accent">·</span>Reto</span>
+      <span class="logo-bracket">]</span>
+    </div>
+    <p class="site-tagline">Segmentación &amp; extracción de objetos</p>
+  </header>
+
+  <main class="main-content">
+
+    <!-- ZONA DE CARGA -->
+    <section class="upload-section" id="uploadSection">
+      <div class="upload-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <div class="upload-icon">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="8" width="48" height="48" rx="4" stroke="currentColor" stroke-width="2" stroke-dasharray="6 3"/>
+            <path d="M32 44V24M32 24L24 32M32 24L40 32" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 44h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="upload-primary">Arrastra tu imagen aquí</p>
+        <p class="upload-secondary">o <button class="link-btn" id="browseBtn">selecciona un archivo</button></p>
+        <p class="upload-formats">JPG · PNG · WEBP · BMP</p>
+      </div>
+
+      <!-- Preview de imagen cargada -->
+      <div class="preview-container hidden" id="previewContainer">
+        <div class="preview-header">
+          <span class="preview-label">IMAGEN CARGADA</span>
+          <button class="icon-btn" id="clearBtn" title="Limpiar">✕</button>
+        </div>
+        <canvas id="previewCanvas" class="preview-canvas"></canvas>
+        <div class="preview-meta" id="previewMeta"></div>
+
+        <!-- Controles -->
+        <div class="controls-panel">
+          <div class="control-group">
+            <label class="control-label" for="thresholdSlider">
+              Umbral de segmentación
+              <span class="control-value" id="thresholdValue">112</span>
+            </label>
+            <div class="otsu-row">
+              <input type="checkbox" id="otsuCheck" />
+              <label for="otsuCheck" class="otsu-label">Calcular automáticamente (Otsu)</label>
+            </div>
+            <input type="range" id="thresholdSlider" min="0" max="255" value="112" class="slider" />
+            <div class="slider-hints">
+              <span>Oscuro</span>
+              <span>Claro</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="kernelSlider">
+              Kernel morfológico
+              <span class="control-value" id="kernelValue">5</span>px
+            </label>
+            <input type="range" id="kernelSlider" min="3" max="15" value="5" step="2" class="slider" />
+          </div>
+        </div>
+
+        <button class="process-btn" id="processBtn">
+          <span class="btn-icon">⬡</span>
+          <span class="btn-text">Iniciar Procesamiento</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="progress-bar-wrap hidden" id="progressWrap">
+      <div class="progress-steps">
+        <div class="step" id="step1"><span class="step-dot"></span><span>Preprocesado</span></div>
+        <div class="step" id="step2"><span class="step-dot"></span><span>Umbralización</span></div>
+        <div class="step" id="step3"><span class="step-dot"></span><span>Morfología</span></div>
+        <div class="step" id="step4"><span class="step-dot"></span><span>Contornos</span></div>
+        <div class="step" id="step5"><span class="step-dot"></span><span>Extracción</span></div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <p class="progress-label" id="progressLabel">Procesando…</p>
+    </div>
+
+    <!-- RESULTADOS -->
+    <section class="results-section hidden" id="resultsSection">
+
+      <div class="results-header">
+        <h2 class="results-title">Resultados</h2>
+        <!-- MÉTRICAS: siempre visibles -->
+        <div class="metrics-row" id="metricsRow">
+          <div class="metric">
+            <span class="metric-label">ÁREA</span>
+            <span class="metric-value" id="metricArea">—</span>
+            <span class="metric-unit">px²</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-label">PERÍMETRO</span>
+            <span class="metric-value" id="metricPerim">—</span>
+            <span class="metric-unit">px</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-label">UMBRAL</span>
+            <span class="metric-value" id="metricThresh">—</span>
+            <span class="metric-unit">val</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-label">OBJETOS</span>
+            <span class="metric-value" id="metricObjects">—</span>
+            <span class="metric-unit">det.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABS -->
+      <div class="tabs-header">
+        <button class="tab-btn active" data-tab="segmentacion">Segmentación</button>
+        <button class="tab-btn" data-tab="tecnicos">Resultados técnicos</button>
+      </div>
+
+      <!-- TAB: Segmentación -->
+      <div class="tab-panel" id="tab-segmentacion">
+        <div class="results-grid" id="resultsGrid"></div>
+        <div class="download-bar">
+          <p class="download-label">Descargar resultados</p>
+          <div class="download-btns" id="downloadBtns"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Técnicos -->
+      <div class="tab-panel hidden" id="tab-tecnicos">
+        <div class="results-grid" id="resultsGridTech"></div>
+        <div class="download-bar">
+          <p class="download-label">Descargar resultados</p>
+          <div class="download-btns" id="downloadBtnsTech"></div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>Perez Montané Sergio Patricio &nbsp;&nbsp;|&nbsp;&nbsp; Martinez Pérez Brayan</p>
+  </footer>
+
+  <canvas id="workCanvas" style="display:none"></canvas>
+
+  <script src="js/processing.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
